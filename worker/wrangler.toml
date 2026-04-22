@@ -1,0 +1,13 @@
+name = "aestheticheck-api"
+main = "index.js"
+compatibility_date = "2024-01-01"
+
+# Worker is deployed to:
+# https://aestheticheck-api.YOUR_SUBDOMAIN.workers.dev
+
+# Secrets are set via CLI (never put API keys here):
+#   wrangler secret put ANTHROPIC_API_KEY
+
+[vars]
+# Non-sensitive environment variables can go here
+APP_NAME = "AesthetiCheck"

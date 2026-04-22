@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AesthetiCheck — Instagram Content Compliance Tool</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #18181f;
+    --border: #2a2a35;
+    --accent: #c8f542;
+    --accent2: #7c5cfc;
+    --danger: #ff4d6d;
+    --warn: #ffb347;
+    --safe: #4dffa0;
+    --text: #eeeef5;
+    --muted: #7070888;
+    --muted2: #505060;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NOISE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* HEADER */
+  header {
+    position: relative;
+    padding: 48px 48px 40px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 1;
+  }
+
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .logo-mark {
+    font-family: 'DM Serif Display', serif;
+    font-size: 28px;
+    color: var(--accent);
+    letter-spacing: -1px;
+  }
+
+  .logo-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted2);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  .header-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(200,245,66,0.08);
+    border: 1px solid rgba(200,245,66,0.2);
+    padding: 8px 16px;
+    border-radius: 100px;
+    font-size: 12px;
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 1px;
+  }
+
+  .pulse-dot {
+    width: 7px; height: 7px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  /* MAIN LAYOUT */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: calc(100vh - 117px);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* LEFT PANEL — INPUT */
+  .input-panel {
+    padding: 40px 48px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .panel-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted2);
+    margin-bottom: 4px;
+  }
+
+  .section-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 22px;
+    color: var(--text);
+    line-height: 1.2;
+  }
+
+  /* REGION SELECTOR */
+  /* REGION SELECTOR — hierarchical */
+  .region-selector { display: flex; flex-direction: column; gap: 6px; }
+
+  .region-group {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .region-group.has-active { border-color: rgba(124,92,252,0.4); }
+
+  .region-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--surface);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+    gap: 10px;
+  }
+
+  .region-group-header:hover { background: var(--surface2); }
+
+  .region-group-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+  }
+
+  .group-flag { font-size: 16px; flex-shrink: 0; }
+
+  .group-label {
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .group-sublabel {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted2);
+    letter-spacing: 0.5px;
+  }
+
+  .group-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+  .group-select-all {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 3px 9px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted2);
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.5px;
+  }
+
+  .group-select-all:hover {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  .group-chevron {
+    font-size: 10px;
+    color: var(--muted2);
+    transition: transform 0.2s;
+  }
+
+  .region-group.open .group-chevron { transform: rotate(180deg); }
+
+  .region-group-body {
+    display: none;
+    padding: 8px 10px 10px;
+    background: var(--surface2);
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .region-group.open .region-group-body { display: flex; }
+
+  /* Global button — special full-width style */
+  .global-btn {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: all 0.15s;
+    color: var(--muted2);
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .global-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  .global-btn.active {
+    background: rgba(200,245,66,0.08);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .global-btn .flag { font-size: 18px; }
+
+  .global-btn-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted2);
+    margin-left: auto;
+    letter-spacing: 0.5px;
+  }
+
+  .global-btn.active .global-btn-sub { color: rgba(200,245,66,0.5); }
+
+  /* Country chip inside group */
+  .country-chip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-family: 'Outfit', sans-serif;
+    color: var(--muted2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .country-chip .cflag { font-size: 13px; }
+  .country-chip:hover { border-color: var(--accent2); color: var(--text); }
+
+  .country-chip.active {
+    background: rgba(124,92,252,0.15);
+    border-color: var(--accent2);
+    color: var(--text);
+  }
+
+  /* Selected summary pill row */
+  .selected-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    min-height: 0;
+    transition: all 0.2s;
+  }
+
+  .selected-pill {
+    background: rgba(124,92,252,0.12);
+    border: 1px solid rgba(124,92,252,0.25);
+    border-radius: 100px;
+    padding: 3px 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .selected-pill button {
+    background: none;
+    border: none;
+    color: var(--muted2);
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1;
+    padding: 0;
+    transition: color 0.15s;
+  }
+
+  .selected-pill button:hover { color: var(--danger); }
+
+  /* CONTENT TYPE */
+  .type-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .type-chip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 6px 14px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: var(--muted2);
+    font-family: 'Outfit', sans-serif;
+  }
+
+  .type-chip:hover { border-color: var(--accent2); color: var(--text); }
+  .type-chip.active {
+    background: rgba(124,92,252,0.15);
+    border-color: var(--accent2);
+    color: var(--text);
+  }
+
+  /* TEXTAREA */
+  .textarea-wrap {
+    position: relative;
+    flex: 1;
+  }
+
+  textarea {
+    width: 100%;
+    height: 220px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 14px;
+    font-weight: 300;
+    line-height: 1.7;
+    resize: none;
+    outline: none;
+    transition: border-color 0.2s;
+    caret-color: var(--accent);
+  }
+
+  textarea::placeholder { color: var(--muted2); }
+  textarea:focus { border-color: var(--accent2); }
+
+  .char-count {
+    position: absolute;
+    bottom: 12px;
+    right: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted2);
+  }
+
+  /* HASHTAG INPUT */
+  .hashtag-input-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 0.2s;
+  }
+
+  .hashtag-input-wrap:focus-within { border-color: var(--accent2); }
+
+  .hashtag-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 28px;
+  }
+
+  .hashtag-tag {
+    background: rgba(124,92,252,0.15);
+    border: 1px solid rgba(124,92,252,0.3);
+    border-radius: 100px;
+    padding: 3px 10px 3px 10px;
+    font-size: 12px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .hashtag-tag button {
+    background: none;
+    border: none;
+    color: var(--muted2);
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+    padding: 0;
+    transition: color 0.15s;
+  }
+
+  .hashtag-tag button:hover { color: var(--danger); }
+
+  #hashtagInput {
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    width: 100%;
+    caret-color: var(--accent);
+  }
+
+  #hashtagInput::placeholder { color: var(--muted2); }
+
+  /* ANALYZE BUTTON */
+  .analyze-btn {
+    background: var(--accent);
+    color: #0a0a0f;
+    border: none;
+    border-radius: 10px;
+    padding: 16px 32px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    letter-spacing: 0.3px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .analyze-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .analyze-btn:hover::after { opacity: 0.1; }
+  .analyze-btn:active { transform: scale(0.98); }
+
+  .analyze-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .btn-icon { font-size: 18px; }
+
+  /* LOADING SPINNER */
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(10,10,15,0.3);
+    border-top-color: #0a0a0f;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* RIGHT PANEL — RESULTS */
+  .result-panel {
+    padding: 40px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    overflow-y: auto;
+    max-height: calc(100vh - 117px);
+  }
+
+  /* EMPTY STATE */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 16px;
+    padding: 40px;
+  }
+
+  .empty-icon {
+    width: 80px; height: 80px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+  }
+
+  .empty-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 20px;
+    color: var(--text);
+  }
+
+  .empty-desc {
+    font-size: 13px;
+    color: var(--muted2);
+    line-height: 1.6;
+    max-width: 280px;
+  }
+
+  /* VERDICT CARD */
+  .verdict-card {
+    border-radius: 14px;
+    padding: 22px 24px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    border: 1px solid;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .verdict-card.safe {
+    background: rgba(77,255,160,0.06);
+    border-color: rgba(77,255,160,0.25);
+  }
+
+  .verdict-card.caution {
+    background: rgba(255,179,71,0.06);
+    border-color: rgba(255,179,71,0.25);
+  }
+
+  .verdict-card.warning {
+    background: rgba(255,77,109,0.06);
+    border-color: rgba(255,77,109,0.25);
+  }
+
+  .verdict-icon { font-size: 36px; flex-shrink: 0; }
+
+  .verdict-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .verdict-card.safe .verdict-label { color: var(--safe); }
+  .verdict-card.caution .verdict-label { color: var(--warn); }
+  .verdict-card.warning .verdict-label { color: var(--danger); }
+
+  .verdict-text {
+    font-family: 'DM Serif Display', serif;
+    font-size: 18px;
+    color: var(--text);
+  }
+
+  /* RESULT SECTIONS */
+  .result-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    animation: slideIn 0.3s ease;
+    animation-fill-mode: both;
+  }
+
+  .result-section:nth-child(3) { animation-delay: 0.05s; }
+  .result-section:nth-child(4) { animation-delay: 0.1s; }
+  .result-section:nth-child(5) { animation-delay: 0.15s; }
+
+  .section-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-icon { font-size: 16px; }
+
+  .section-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted2);
+  }
+
+  .section-count {
+    margin-left: auto;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 2px 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted2);
+  }
+
+  .section-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+
+  /* VIOLATION ITEM */
+  .violation-item {
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-left: 3px solid transparent;
+  }
+
+  .violation-item.high { border-left-color: var(--danger); }
+  .violation-item.medium { border-left-color: var(--warn); }
+  .violation-item.low { border-left-color: var(--safe); }
+
+  .violation-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .violation-rule {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted2);
+  }
+
+  .risk-badge {
+    padding: 2px 8px;
+    border-radius: 100px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border: 1px solid;
+  }
+
+  .risk-badge.high { color: var(--danger); border-color: rgba(255,77,109,0.3); background: rgba(255,77,109,0.08); }
+  .risk-badge.medium { color: var(--warn); border-color: rgba(255,179,71,0.3); background: rgba(255,179,71,0.08); }
+  .risk-badge.low { color: var(--safe); border-color: rgba(77,255,160,0.3); background: rgba(77,255,160,0.08); }
+
+  .violation-reason {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  .violation-quote {
+    background: rgba(255,77,109,0.06);
+    border: 1px solid rgba(255,77,109,0.15);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--danger);
+    line-height: 1.5;
+  }
+
+  .violation-region {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted2);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* REVISION ITEM */
+  .revision-item {
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .diff-row { display: flex; flex-direction: column; gap: 6px; }
+
+  .diff-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+
+  .diff-label.orig { color: var(--danger); }
+  .diff-label.revised { color: var(--safe); }
+
+  .diff-text {
+    font-size: 13px;
+    line-height: 1.6;
+    padding: 8px 12px;
+    border-radius: 6px;
+  }
+
+  .diff-text.orig {
+    background: rgba(255,77,109,0.06);
+    border: 1px solid rgba(255,77,109,0.15);
+    color: #ff8fa3;
+    text-decoration: line-through;
+    text-decoration-color: rgba(255,77,109,0.5);
+  }
+
+  .diff-text.revised {
+    background: rgba(77,255,160,0.06);
+    border: 1px solid rgba(77,255,160,0.15);
+    color: #a0ffd2;
+  }
+
+  /* REGION NOTES */
+  .region-note {
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .region-flag { font-size: 20px; flex-shrink: 0; }
+
+  .region-note-content {}
+
+  .region-note-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--accent2);
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .region-note-text {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  /* TIPS ITEM */
+  .tip-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 4px 0;
+  }
+
+  .tip-bullet {
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 7px;
+  }
+
+  .tip-text {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  /* ERROR STATE */
+  .error-state {
+    background: rgba(255,77,109,0.06);
+    border: 1px solid rgba(255,77,109,0.2);
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .error-icon { font-size: 20px; }
+
+  .error-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--danger);
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .error-text { font-size: 13px; color: var(--text); line-height: 1.6; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    header { padding: 24px; }
+    .input-panel, .result-panel { padding: 24px; }
+    .result-panel { max-height: none; }
+    .region-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  /* LOADING STATE */
+  .loading-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 48px;
+    flex: 1;
+  }
+
+  .loading-ring {
+    width: 52px; height: 52px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+
+  .loading-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted2);
+    letter-spacing: 2px;
+    animation: blink 1.5s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-mark">AesthetiCheck</span>
+    <span class="logo-sub">Instagram Compliance</span>
+  </div>
+  <div class="header-badge">
+    <div class="pulse-dot"></div>
+    AI-Powered Review
+  </div>
+</header>
+
+<div class="main">
+  <!-- LEFT: INPUT PANEL -->
+  <div class="input-panel">
+    <div>
+      <div class="panel-label">Step 01</div>
+      <div class="section-title">Select Target Region(s)</div>
+    </div>
+
+    <div class="region-selector" id="regionSelector">
+
+      <!-- GLOBAL -->
+      <button class="global-btn" id="globalBtn" onclick="toggleGlobal()">
+        <span class="flag">🌐</span>
+        <div>
+          <div>Global</div>
+          <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted2);margin-top:1px">All regions — Meta universal rules apply</div>
+        </div>
+        <span class="global-btn-sub">SELECT ALL</span>
+      </button>
+
+      <!-- ASIA -->
+      <div class="region-group" id="group-asia">
+        <div class="region-group-header" onclick="toggleGroup('asia')">
+          <div class="region-group-left">
+            <span class="group-flag">🌏</span>
+            <div>
+              <div class="group-label">Asia</div>
+              <div class="group-sublabel">KR · JP · CN · SE Asia · IN</div>
+            </div>
+          </div>
+          <div class="group-right">
+            <button class="group-select-all" onclick="selectGroup(event,'asia')">All</button>
+            <span class="group-chevron">▼</span>
+          </div>
+        </div>
+        <div class="region-group-body" id="body-asia">
+          <button class="country-chip" data-region="Korea (KR)"><span class="cflag">🇰🇷</span>Korea</button>
+          <button class="country-chip" data-region="Japan (JP)"><span class="cflag">🇯🇵</span>Japan</button>
+          <button class="country-chip" data-region="China (CN)"><span class="cflag">🇨🇳</span>China</button>
+          <button class="country-chip" data-region="Southeast Asia (SEA)"><span class="cflag">🌏</span>SE Asia</button>
+          <button class="country-chip" data-region="India (IN)"><span class="cflag">🇮🇳</span>India</button>
+          <button class="country-chip" data-region="Australia (AU)"><span class="cflag">🇦🇺</span>Australia</button>
+        </div>
+      </div>
+
+      <!-- CIS -->
+      <div class="region-group" id="group-cis">
+        <div class="region-group-header" onclick="toggleGroup('cis')">
+          <div class="region-group-left">
+            <span class="group-flag">🇷🇺</span>
+            <div>
+              <div class="group-label">CIS</div>
+              <div class="group-sublabel">RU · UA · KZ · BY · UZ</div>
+            </div>
+          </div>
+          <div class="group-right">
+            <button class="group-select-all" onclick="selectGroup(event,'cis')">All</button>
+            <span class="group-chevron">▼</span>
+          </div>
+        </div>
+        <div class="region-group-body" id="body-cis">
+          <button class="country-chip" data-region="Russia (RU) ⚠️"><span class="cflag">🇷🇺</span>Russia</button>
+          <button class="country-chip" data-region="Ukraine (UA)"><span class="cflag">🇺🇦</span>Ukraine</button>
+          <button class="country-chip" data-region="Kazakhstan (KZ)"><span class="cflag">🇰🇿</span>Kazakhstan</button>
+          <button class="country-chip" data-region="Belarus (BY)"><span class="cflag">🇧🇾</span>Belarus</button>
+          <button class="country-chip" data-region="Uzbekistan (UZ)"><span class="cflag">🇺🇿</span>Uzbekistan</button>
+        </div>
+      </div>
+
+      <!-- EU -->
+      <div class="region-group" id="group-eu">
+        <div class="region-group-header" onclick="toggleGroup('eu')">
+          <div class="region-group-left">
+            <span class="group-flag">🇪🇺</span>
+            <div>
+              <div class="group-label">EU / Europe</div>
+              <div class="group-sublabel">EU · UK · DE · FR · IT · ES</div>
+            </div>
+          </div>
+          <div class="group-right">
+            <button class="group-select-all" onclick="selectGroup(event,'eu')">All</button>
+            <span class="group-chevron">▼</span>
+          </div>
+        </div>
+        <div class="region-group-body" id="body-eu">
+          <button class="country-chip" data-region="European Union (EU)"><span class="cflag">🇪🇺</span>EU (General)</button>
+          <button class="country-chip" data-region="United Kingdom (UK)"><span class="cflag">🇬🇧</span>UK</button>
+          <button class="country-chip" data-region="Germany (DE)"><span class="cflag">🇩🇪</span>Germany</button>
+          <button class="country-chip" data-region="France (FR)"><span class="cflag">🇫🇷</span>France</button>
+          <button class="country-chip" data-region="Italy (IT)"><span class="cflag">🇮🇹</span>Italy</button>
+          <button class="country-chip" data-region="Spain (ES)"><span class="cflag">🇪🇸</span>Spain</button>
+          <button class="country-chip" data-region="Turkey (TR)"><span class="cflag">🇹🇷</span>Turkey</button>
+        </div>
+      </div>
+
+      <!-- MIDDLE EAST -->
+      <div class="region-group" id="group-me">
+        <div class="region-group-header" onclick="toggleGroup('me')">
+          <div class="region-group-left">
+            <span class="group-flag">🌍</span>
+            <div>
+              <div class="group-label">Middle East</div>
+              <div class="group-sublabel">UAE · SA · EG · IR · IL</div>
+            </div>
+          </div>
+          <div class="group-right">
+            <button class="group-select-all" onclick="selectGroup(event,'me')">All</button>
+            <span class="group-chevron">▼</span>
+          </div>
+        </div>
+        <div class="region-group-body" id="body-me">
+          <button class="country-chip" data-region="UAE (AE)"><span class="cflag">🇦🇪</span>UAE</button>
+          <button class="country-chip" data-region="Saudi Arabia (SA)"><span class="cflag">🇸🇦</span>Saudi Arabia</button>
+          <button class="country-chip" data-region="Egypt (EG)"><span class="cflag">🇪🇬</span>Egypt</button>
+          <button class="country-chip" data-region="Iran (IR)"><span class="cflag">🇮🇷</span>Iran</button>
+          <button class="country-chip" data-region="Israel (IL)"><span class="cflag">🇮🇱</span>Israel</button>
+          <button class="country-chip" data-region="Kuwait (KW)"><span class="cflag">🇰🇼</span>Kuwait</button>
+        </div>
+      </div>
+
+      <!-- NORTH AMERICA -->
+      <div class="region-group" id="group-na">
+        <div class="region-group-header" onclick="toggleGroup('na')">
+          <div class="region-group-left">
+            <span class="group-flag">🇺🇸</span>
+            <div>
+              <div class="group-label">North America</div>
+              <div class="group-sublabel">US · CA · MX</div>
+            </div>
+          </div>
+          <div class="group-right">
+            <button class="group-select-all" onclick="selectGroup(event,'na')">All</button>
+            <span class="group-chevron">▼</span>
+          </div>
+        </div>
+        <div class="region-group-body" id="body-na">
+          <button class="country-chip" data-region="USA (US)"><span class="cflag">🇺🇸</span>USA</button>
+          <button class="country-chip" data-region="Canada (CA)"><span class="cflag">🇨🇦</span>Canada</button>
+          <button class="country-chip" data-region="Mexico (MX)"><span class="cflag">🇲🇽</span>Mexico</button>
+        </div>
+      </div>
+
+      <!-- LATIN AMERICA -->
+      <div class="region-group" id="group-latam">
+        <div class="region-group-header" onclick="toggleGroup('latam')">
+          <div class="region-group-left">
+            <span class="group-flag">🌎</span>
+            <div>
+              <div class="group-label">Latin America</div>
+              <div class="group-sublabel">BR · AR · CO · CL · PE</div>
+            </div>
+          </div>
+          <div class="group-right">
+            <button class="group-select-all" onclick="selectGroup(event,'latam')">All</button>
+            <span class="group-chevron">▼</span>
+          </div>
+        </div>
+        <div class="region-group-body" id="body-latam">
+          <button class="country-chip" data-region="Brazil (BR)"><span class="cflag">🇧🇷</span>Brazil</button>
+          <button class="country-chip" data-region="Argentina (AR)"><span class="cflag">🇦🇷</span>Argentina</button>
+          <button class="country-chip" data-region="Colombia (CO)"><span class="cflag">🇨🇴</span>Colombia</button>
+          <button class="country-chip" data-region="Chile (CL)"><span class="cflag">🇨🇱</span>Chile</button>
+          <button class="country-chip" data-region="Peru (PE)"><span class="cflag">🇵🇪</span>Peru</button>
+          <button class="country-chip" data-region="Venezuela (VE)"><span class="cflag">🇻🇪</span>Venezuela</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- SELECTED SUMMARY -->
+    <div id="selectedSummary" class="selected-summary" style="display:none"></div>
+
+    <div>
+      <div class="panel-label">Step 02</div>
+      <div class="section-title">Content Type</div>
+      <div style="height:12px"></div>
+      <div class="type-row" id="typeRow">
+        <button class="type-chip active" data-type="Product Introduction">Product Intro</button>
+        <button class="type-chip" data-type="Before & After">Before & After</button>
+        <button class="type-chip" data-type="Medical Efficacy">Medical Efficacy</button>
+        <button class="type-chip" data-type="Event/Promotion">Event/Promo</button>
+        <button class="type-chip" data-type="Educational">Educational</button>
+      </div>
+    </div>
+
+    <div class="textarea-wrap">
+      <div class="panel-label">Step 03</div>
+      <div class="section-title" style="margin-bottom:12px">Paste Your Caption</div>
+      <div style="position:relative">
+        <textarea id="captionInput" placeholder="Paste your Instagram caption here...&#10;&#10;Example:&#10;✨ Transform your skin with our premium HA filler.&#10;Guaranteed results in one session!&#10;Book now and get 20% off with code GLOW20"></textarea>
+        <div class="char-count" id="charCount">0 chars</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-label" style="margin-bottom:8px">Step 04 — Hashtags</div>
+      <div class="hashtag-input-wrap">
+        <div class="hashtag-tags" id="hashtagTags"></div>
+        <input type="text" id="hashtagInput" placeholder="Type a hashtag and press Enter (e.g. #botox)">
+      </div>
+    </div>
+
+    <button class="analyze-btn" id="analyzeBtn" onclick="runAnalysis()">
+      <span class="btn-icon" id="btnIcon">🔍</span>
+      <span id="btnText">Analyze Content</span>
+      <div class="spinner" id="btnSpinner"></div>
+    </button>
+  </div>
+
+  <!-- RIGHT: RESULTS PANEL -->
+  <div class="result-panel" id="resultPanel">
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">🛡️</div>
+      <div class="empty-title">Ready to Review</div>
+      <div class="empty-desc">Select your target region, paste your caption and hashtags, then click Analyze to check for compliance violations.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────
+let selectedRegions = [];
+let selectedType = 'Product Introduction';
+let hashtags = [];
+let isGlobalSelected = false;
+
+// GROUP DEFINITIONS
+const groups = {
+  asia:  ['Korea (KR)', 'Japan (JP)', 'China (CN)', 'Southeast Asia (SEA)', 'India (IN)', 'Australia (AU)'],
+  cis:   ['Russia (RU) ⚠️', 'Ukraine (UA)', 'Kazakhstan (KZ)', 'Belarus (BY)', 'Uzbekistan (UZ)'],
+  eu:    ['European Union (EU)', 'United Kingdom (UK)', 'Germany (DE)', 'France (FR)', 'Italy (IT)', 'Spain (ES)', 'Turkey (TR)'],
+  me:    ['UAE (AE)', 'Saudi Arabia (SA)', 'Egypt (EG)', 'Iran (IR)', 'Israel (IL)', 'Kuwait (KW)'],
+  na:    ['USA (US)', 'Canada (CA)', 'Mexico (MX)'],
+  latam: ['Brazil (BR)', 'Argentina (AR)', 'Colombia (CO)', 'Chile (CL)', 'Peru (PE)', 'Venezuela (VE)']
+};
+
+const allCountries = Object.values(groups).flat();
+
+// ── GLOBAL TOGGLE ──────────────────────────────────────────
+function toggleGlobal() {
+  isGlobalSelected = !isGlobalSelected;
+  const btn = document.getElementById('globalBtn');
+  if (isGlobalSelected) {
+    selectedRegions = [...allCountries];
+    btn.classList.add('active');
+    document.querySelectorAll('.country-chip').forEach(c => c.classList.add('active'));
+    document.querySelectorAll('.region-group').forEach(g => g.classList.add('has-active'));
+  } else {
+    selectedRegions = [];
+    btn.classList.remove('active');
+    document.querySelectorAll('.country-chip').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('.region-group').forEach(g => g.classList.remove('has-active'));
+  }
+  renderSelectedSummary();
+}
+
+// ── GROUP OPEN/CLOSE ───────────────────────────────────────
+function toggleGroup(groupId) {
+  const group = document.getElementById('group-' + groupId);
+  group.classList.toggle('open');
+}
+
+// ── SELECT ALL IN GROUP ────────────────────────────────────
+function selectGroup(e, groupId) {
+  e.stopPropagation();
+  const chips = document.querySelectorAll(`#body-${groupId} .country-chip`);
+  const groupRegions = groups[groupId];
+  const allSelected = groupRegions.every(r => selectedRegions.includes(r));
+
+  if (allSelected) {
+    // Deselect all in group
+    groupRegions.forEach(r => {
+      selectedRegions = selectedRegions.filter(x => x !== r);
+    });
+    chips.forEach(c => c.classList.remove('active'));
+  } else {
+    // Select all in group
+    groupRegions.forEach(r => {
+      if (!selectedRegions.includes(r)) selectedRegions.push(r);
+    });
+    chips.forEach(c => c.classList.add('active'));
+  }
+
+  syncGroupHighlight(groupId);
+  syncGlobalState();
+  renderSelectedSummary();
+}
+
+// ── COUNTRY CHIP CLICK ─────────────────────────────────────
+function initChips() {
+  document.querySelectorAll('.country-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const region = chip.dataset.region;
+      chip.classList.toggle('active');
+
+      if (selectedRegions.includes(region)) {
+        selectedRegions = selectedRegions.filter(r => r !== region);
+      } else {
+        selectedRegions.push(region);
+      }
+
+      // find which group this chip belongs to
+      const groupBody = chip.closest('[id^="body-"]');
+      if (groupBody) {
+        const groupId = groupBody.id.replace('body-', '');
+        syncGroupHighlight(groupId);
+      }
+
+      syncGlobalState();
+      renderSelectedSummary();
+    });
+  });
+}
+
+function syncGroupHighlight(groupId) {
+  const groupEl = document.getElementById('group-' + groupId);
+  const anyActive = groups[groupId].some(r => selectedRegions.includes(r));
+  if (anyActive) groupEl.classList.add('has-active');
+  else groupEl.classList.remove('has-active');
+}
+
+function syncGlobalState() {
+  const btn = document.getElementById('globalBtn');
+  if (selectedRegions.length === allCountries.length) {
+    isGlobalSelected = true;
+    btn.classList.add('active');
+  } else {
+    isGlobalSelected = false;
+    btn.classList.remove('active');
+  }
+}
+
+// ── SELECTED SUMMARY PILLS ─────────────────────────────────
+function renderSelectedSummary() {
+  const wrap = document.getElementById('selectedSummary');
+  if (selectedRegions.length === 0) {
+    wrap.style.display = 'none';
+    return;
+  }
+  wrap.style.display = 'flex';
+  // Show abbreviated names
+  const display = isGlobalSelected
+    ? [{ label: '🌐 Global (All Regions)', key: '__global__' }]
+    : selectedRegions.map(r => ({ label: r, key: r }));
+
+  wrap.innerHTML = display.map(d => `
+    <span class="selected-pill">
+      ${d.label}
+      <button onclick="removePill('${d.key}')">×</button>
+    </span>
+  `).join('');
+}
+
+function removePill(key) {
+  if (key === '__global__') {
+    // Deselect all
+    isGlobalSelected = false;
+    selectedRegions = [];
+    document.getElementById('globalBtn').classList.remove('active');
+    document.querySelectorAll('.country-chip').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('.region-group').forEach(g => g.classList.remove('has-active'));
+  } else {
+    selectedRegions = selectedRegions.filter(r => r !== key);
+    document.querySelectorAll('.country-chip').forEach(c => {
+      if (c.dataset.region === key) c.classList.remove('active');
+    });
+    Object.keys(groups).forEach(gId => syncGroupHighlight(gId));
+    syncGlobalState();
+  }
+  renderSelectedSummary();
+}
+
+// Init chips
+initChips();
+
+// ── TYPE SELECTION ─────────────────────────────────────────
+document.querySelectorAll('.type-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.type-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    selectedType = chip.dataset.type;
+  });
+});
+
+// ── CHAR COUNT ─────────────────────────────────────────────
+document.getElementById('captionInput').addEventListener('input', function() {
+  document.getElementById('charCount').textContent = this.value.length + ' chars';
+});
+
+// ── HASHTAG INPUT ──────────────────────────────────────────
+document.getElementById('hashtagInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    const val = this.value.trim().replace(/^#*/, '#');
+    if (val.length > 1 && !hashtags.includes(val)) {
+      hashtags.push(val);
+      renderTags();
+    }
+    this.value = '';
+  }
+});
+
+function renderTags() {
+  const container = document.getElementById('hashtagTags');
+  container.innerHTML = hashtags.map((tag, i) => `
+    <span class="hashtag-tag">
+      ${tag}
+      <button onclick="removeTag(${i})">×</button>
+    </span>
+  `).join('');
+}
+
+function removeTag(i) {
+  hashtags.splice(i, 1);
+  renderTags();
+}
+
+// ── MAIN ANALYSIS ──────────────────────────────────────────
+async function runAnalysis() {
+  const caption = document.getElementById('captionInput').value.trim();
+
+  if (!caption && hashtags.length === 0) {
+    showError('No content to review', 'Please paste a caption or add hashtags before running the analysis.');
+    return;
+  }
+  if (selectedRegions.length === 0) {
+    showError('No region selected', 'Please select at least one target region for compliance checking.');
+    return;
+  }
+
+  setLoading(true);
+
+  const regionList = selectedRegions.join(', ');
+  const hashtagList = hashtags.join(' ');
+  const fullContent = [caption, hashtagList].filter(Boolean).join('\n\nHashtags: ');
+
+  const systemPrompt = `You are a content compliance expert for a medical aesthetics company (fillers, botulinum toxin, skin boosters) reviewing Instagram content.
+
+Review the content against Meta Community Guidelines AND regional regulations for: ${regionList}.
+Content type: ${selectedType}
+
+RESPOND ONLY WITH VALID JSON. No markdown, no explanation outside the JSON.
+
+Return this exact structure:
+{
+  "verdict": "SAFE" | "CAUTION" | "WARNING",
+  "summary": "One sentence overall assessment",
+  "violations": [
+    {
+      "rule": "Rule name (e.g. Rule 3 – Guaranteed Results)",
+      "text": "Problematic text excerpt from the content",
+      "reason": "Why this violates the rule",
+      "risk": "HIGH" | "MEDIUM" | "LOW",
+      "regions": "All Regions or specific region names"
+    }
+  ],
+  "revisions": [
+    {
+      "original": "problematic phrase",
+      "revised": "compliant alternative"
+    }
+  ],
+  "regionNotes": [
+    {
+      "region": "Region name",
+      "flag": "emoji flag",
+      "note": "Specific regulation note for this region"
+    }
+  ],
+  "tips": [
+    "Actionable tip for improvement"
+  ]
+}
+
+Key rules to check (Meta-wide):
+1. Needle/injection imagery described in text
+2. Before & After comparisons
+3. Miraculous/guaranteed results language
+4. Discount codes, pricing, purchase incentives (minor exposure risk)
+5. Body-negative language inducing insecurity
+6. Targeting minors
+7. Celebrity body idealization
+8. False medical efficacy claims
+9. Direct advertising of prescription-only medicines (botulinum toxin)
+10. Post-procedure graphic imagery described
+
+Regional rules:
+- Korea: Medical Service Advertising Act, no patient cases without consent, no botox ads to public
+- USA/NA: FDA off-label prohibition, FTC disclosure for paid partnerships, state-level variation
+- Europe/UK: GDPR for patient data, CE certification limits, UK CAP ban on botox advertising (even indirect), "anti-wrinkle injections" phrase may violate
+- SE Asia: Singapore HSA evidence requirement, Thai FDA pre-approval, Indonesia BPOM sponsor disclosure
+- Brazil: ANVISA Class IV medical device rules, Portuguese language, no "non-medical beauty service" framing, PROCON liability
+- Argentina: ANMAT Disposition 4059/2025 (SNS officially regulated since June 2025), influencer liability, no Rx ads
+- Mexico: COFEPRIS pre-approval required, CONAR ethics code, no Rx ads to public
+- Russia/CIS: Federal Law 72-FZ (Sep 2025) — ALL advertising on Instagram is ILLEGAL, fines up to 500,000 rubles
+- Ukraine: Law on Advertising, factual only, no guaranteed results, no minor targeting`;
+
+  try {
+    const response = await fetch('https://YOUR_WORKER_NAME.YOUR_SUBDOMAIN.workers.dev/api/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        system: systemPrompt,
+        content: fullContent
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || 'Server error');
+    }
+    const result = await response.json();
+    renderResults(result);
+  } catch (err) {
+    showError('Analysis failed', 'Unable to complete the compliance review. Please check your connection and try again.');
+  } finally {
+    setLoading(false);
+  }
+}
+
+// ── RENDER RESULTS ─────────────────────────────────────────
+function renderResults(data) {
+  const panel = document.getElementById('resultPanel');
+
+  const verdictConfig = {
+    SAFE: { icon: '✅', cls: 'safe', label: 'COMPLIANT' },
+    CAUTION: { icon: '⚠️', cls: 'caution', label: 'CAUTION NEEDED' },
+    WARNING: { icon: '🚨', cls: 'warning', label: 'VIOLATIONS FOUND' }
+  };
+  const vc = verdictConfig[data.verdict] || verdictConfig.CAUTION;
+
+  let html = `
+    <div class="verdict-card ${vc.cls}">
+      <div class="verdict-icon">${vc.icon}</div>
+      <div>
+        <div class="verdict-label">${vc.label}</div>
+        <div class="verdict-text">${data.summary}</div>
+      </div>
+    </div>
+  `;
+
+  // VIOLATIONS
+  if (data.violations && data.violations.length > 0) {
+    html += `
+      <div class="result-section">
+        <div class="section-header">
+          <span class="section-icon">🚨</span>
+          <span class="section-name">Violations Detected</span>
+          <span class="section-count">${data.violations.length}</span>
+        </div>
+        <div class="section-body">
+          ${data.violations.map(v => `
+            <div class="violation-item ${v.risk.toLowerCase()}">
+              <div class="violation-header">
+                <span class="violation-rule">${v.rule}</span>
+                <span class="risk-badge ${v.risk.toLowerCase()}">${v.risk}</span>
+              </div>
+              ${v.text ? `<div class="violation-quote">"${v.text}"</div>` : ''}
+              <div class="violation-reason">${v.reason}</div>
+              <div class="violation-region">📍 ${v.regions}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // REVISIONS
+  if (data.revisions && data.revisions.length > 0) {
+    html += `
+      <div class="result-section">
+        <div class="section-header">
+          <span class="section-icon">✏️</span>
+          <span class="section-name">Suggested Revisions</span>
+          <span class="section-count">${data.revisions.length}</span>
+        </div>
+        <div class="section-body">
+          ${data.revisions.map(r => `
+            <div class="revision-item">
+              <div class="diff-row">
+                <div class="diff-label orig">Original</div>
+                <div class="diff-text orig">${r.original}</div>
+              </div>
+              <div class="diff-row">
+                <div class="diff-label revised">Revised</div>
+                <div class="diff-text revised">${r.revised}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // REGION NOTES
+  if (data.regionNotes && data.regionNotes.length > 0) {
+    html += `
+      <div class="result-section">
+        <div class="section-header">
+          <span class="section-icon">🗺️</span>
+          <span class="section-name">Regional Compliance Notes</span>
+        </div>
+        <div class="section-body">
+          ${data.regionNotes.map(n => `
+            <div class="region-note">
+              <div class="region-flag">${n.flag}</div>
+              <div class="region-note-content">
+                <div class="region-note-name">${n.region}</div>
+                <div class="region-note-text">${n.note}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // TIPS
+  if (data.tips && data.tips.length > 0) {
+    html += `
+      <div class="result-section">
+        <div class="section-header">
+          <span class="section-icon">💡</span>
+          <span class="section-name">Improvement Suggestions</span>
+        </div>
+        <div class="section-body">
+          ${data.tips.map(t => `
+            <div class="tip-item">
+              <div class="tip-bullet"></div>
+              <div class="tip-text">${t}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  panel.innerHTML = html;
+}
+
+// ── HELPERS ────────────────────────────────────────────────
+function setLoading(on) {
+  const btn = document.getElementById('analyzeBtn');
+  const icon = document.getElementById('btnIcon');
+  const text = document.getElementById('btnText');
+  const spinner = document.getElementById('btnSpinner');
+  btn.disabled = on;
+  icon.style.display = on ? 'none' : 'inline';
+  spinner.style.display = on ? 'block' : 'none';
+  text.textContent = on ? 'Analyzing...' : 'Analyze Content';
+
+  if (on) {
+    document.getElementById('resultPanel').innerHTML = `
+      <div class="loading-state">
+        <div class="loading-ring"></div>
+        <div class="loading-text">REVIEWING CONTENT...</div>
+      </div>
+    `;
+  }
+}
+
+function showError(title, message) {
+  document.getElementById('resultPanel').innerHTML = `
+    <div class="error-state">
+      <div class="error-icon">⚠️</div>
+      <div>
+        <div class="error-title">${title}</div>
+        <div class="error-text">${message}</div>
+      </div>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>
